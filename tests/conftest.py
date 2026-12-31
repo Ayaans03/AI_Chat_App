@@ -9,7 +9,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.main import app
 from app.models.user import Base, User
-from app.core.database import _engine_connect
+from app.core.database import get_db
 from app.core.security import create_access_token
 
 DATABASE_URL = "sqlite:///:memory:"
@@ -49,7 +49,7 @@ def client(db_session):
         except:
             pass
 
-    app.dependency_overrides[_engine_connect] = _get_db_override
+    app.dependency_overrides[get_db] = _get_db_override
     with TestClient(app) as test_client:
         yield test_client
 
