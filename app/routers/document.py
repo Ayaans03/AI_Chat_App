@@ -1,7 +1,8 @@
-from fastapi import APIRouter, BackgroundTasks
+from fastapi import APIRouter
 from app.services.document_service import chunk_embedding_insert
 from fastapi import HTTPException
 from app.schemas.document import Document
+from app.core.database import db_session
 
 router = APIRouter(
     prefix="",
@@ -9,9 +10,9 @@ router = APIRouter(
 )
 
 @router.post("/document")
-def chunk_embbed_store(data: Document, background_tasks: BackgroundTasks):
+def chunk_embbed_store(data: Document, session: db_session):
     try:
-        background_tasks.add_task(chunk_embedding_insert,data.text)
-        return {"Message": "Chunking, Emdedding and insertion to DB process has started.."}
+        chunk_embedding_insert(data.text, session)
+        return {"Message": "Chunking, embedding, and insertion to DB completed."}
     except HTTPException as e:
         raise e

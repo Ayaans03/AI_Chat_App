@@ -1,12 +1,10 @@
 from sqlalchemy.orm import Session
 from app.models.conversation import Conversation
-from app.core.database import engine, _engine_connect
 from sqlalchemy import select
 from fastapi import HTTPException
 
-def get_conversation_id(user_id):
+def get_conversation_id(user_id, session: Session):
     try:
-        session = Session(engine)
         conversation_id = Conversation(
             user_id = user_id
         )
@@ -17,10 +15,9 @@ def get_conversation_id(user_id):
     except HTTPException as e:
         raise e
 
-def get_all_conversation(user_id):
+def get_all_conversation(user_id, session: Session):
     try:
-        with _engine_connect() as Connection:
-            result = Connection.execute(select(Conversation).where(Conversation.user_id==user_id)).all()
-            return result
+        result = session.execute(select(Conversation).where(Conversation.user_id==user_id)).scalars().all()
+        return result
     except HTTPException as e:
         raise e

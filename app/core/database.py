@@ -2,16 +2,22 @@
 from sqlalchemy import create_engine
 from app.models.user import Base
 from .config import settings
-from contextlib import contextmanager # allows to allocate and release resources
+from sqlalchemy.orm import Session
+from fastapi import Depends
+from typing import Annotated
 
-engine = create_engine(settings.postgres_connection_string)
+engine = create_engine(
+    settings.postgres_connection_string,
+    pool_recycle=3600,
+    max_overflow=3,
+    pool_pre_ping=True,
+    pool_size=4,
+)
 Base.metadata.create_all(bind=engine)
 
-# helper function to open connect
-@contextmanager
-def _engine_connect():
-    connection = engine.connect()
-    try:
-        yield connection
-    finally:
-        connection.close()
+def get_db():
+    with Session(engine) as session:
+        yield session
+
+db_session = Annotated[Session, Depends(get_db)]
+

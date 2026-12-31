@@ -2,28 +2,23 @@ from google.genai import errors
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from app.models.message import Message
-from app.models.conversation import Conversation # import to recognized relationship for message and conversation table by the prompt_ai function
-from app.core.database import engine, _engine_connect
-from app.models.message import Message
 from sqlalchemy import select
 from google.genai import types
 from app.core.google_genai import client
 from app.services.rag_service import embed_uaer_prompt_to_get_content
 
-def get_chat_history_from_message_table(conversation_id):
+def get_chat_history_from_message_table(conversation_id, session: Session):
     try:
-        with _engine_connect() as Connection:
-            result = Connection.execute(select(Message).where(Message.conversation_id==conversation_id).order_by(Message.created_at.asc()).offset(offset=0).limit(limit=10)).all()
-            return result
+        return session.execute(select(Message).where(Message.conversation_id==conversation_id).order_by(Message.created_at.asc()).offset(0).limit(10)).scalars().all()
 
     except HTTPException as e:
         raise e
 
 # LLM function so that it can be used by all
-def initialize_llm(data, conversation_id: int):
+def initialize_llm(data, conversation_id: int, session: Session):
     try:
         history_list = []
-        conv_history=get_chat_history_from_message_table(conversation_id)
+        conv_history=get_chat_history_from_message_table(conversation_id, session)
 
         for msg_history in conv_history:
             history_list.append(types.Content(
@@ -51,7 +46,7 @@ def initialize_llm(data, conversation_id: int):
         * Error Handling: If an entity or topic (like a specific person) is missing from the background reference and your general knowledge, simply state: "I don't have any information on [Topic/Person]." Do not explain *why* or where you looked.
 
         [BACKGROUND KNOWLEDGE]
-        {embed_uaer_prompt_to_get_content(data)}
+        {embed_uaer_prompt_to_get_content(data, session)}
         [END BACKGROUND KNOWLEDGE]
         """
 
@@ -68,16 +63,15 @@ def initialize_llm(data, conversation_id: int):
         raise e
 
 # Logic to chat and insert the conversation history in the message table
-def chat_and_update_in_db(prompt: str, converstaion_id: int):
+def chat_and_update_in_db(prompt: str, converstaion_id: int, session: Session):
     try:
-        session = Session(engine)
         user = Message(
             role = "user",
             content = prompt,
             conversation_id = converstaion_id
         )
 
-        response = initialize_llm(prompt, converstaion_id)
+        response = initialize_llm(prompt, converstaion_id, session)
         assistent = Message(
             role = "model",
             content = response,
