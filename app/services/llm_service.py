@@ -9,20 +9,14 @@ from app.core.google_genai import client
 from app.services.rag_service import embed_uaer_prompt_to_get_content
 
 def verify_current_user(session: Session, conversation_id, user_id):
-    try:
-        conv = session.execute(select(Conversation).where(Conversation.id==conversation_id, Conversation.user_id==user_id)).scalar_one_or_none()
-        if conv == None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation Not found", headers={"WWW-Authenticate":"Bearer"})
-    except HTTPException as e:
-        raise e
+    conv = session.execute(select(Conversation).where(Conversation.id==conversation_id, Conversation.user_id==user_id)).scalar_one_or_none()
+    if conv == None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation Not found", headers={"WWW-Authenticate":"Bearer"})
 
-def get_chat_history_from_message_table(conversation_id, session: Session, user_id):
-    try:
-        verify_current_user(session,conversation_id,user_id)
-        return session.execute(select(Message).where(Message.conversation_id==conversation_id).order_by(Message.created_at.asc()).offset(0).limit(10)).scalars().all()
-
-    except HTTPException as e:
-        raise e
+def get_chat_history_from_message_table(conversation_id, session: Session, user_id, limit: int = 10):
+    verify_current_user(session,conversation_id,user_id)
+    history = session.execute(select(Message).where(Message.conversation_id==conversation_id).order_by(Message.created_at.desc(), Message.id.desc()).limit(limit)).scalars().all()
+    return list(reversed(history))
 
 # LLM function so that it can be used by all
 def initialize_llm(data, conversation_id: int, session: Session, user_id: int):
