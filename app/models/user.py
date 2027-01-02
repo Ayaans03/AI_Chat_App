@@ -14,4 +14,5 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(30))
     hased_password: Mapped[str] = mapped_column(String(128))
     created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    role: Mapped[str] = mapped_column(String(30), default="user", server_default="user")
     conversation: Mapped[List["Conversation"]] = relationship()
