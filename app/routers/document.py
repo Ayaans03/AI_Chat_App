@@ -1,8 +1,9 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from app.services.document_service import chunk_embedding_insert
 from fastapi import HTTPException
 from app.schemas.document import Document
 from app.core.database import db_session
+from app.core.security import get_current_user
 
 router = APIRouter(
     prefix="",
@@ -10,7 +11,7 @@ router = APIRouter(
 )
 
 @router.post("/document")
-def chunk_embbed_store(data: Document, session: db_session):
+def chunk_embbed_store(data: Document, session: db_session, user: tuple = Depends(get_current_user)):
     try:
         chunk_embedding_insert(data.text, session)
         return {"Message": "Chunking, embedding, and insertion to DB completed."}

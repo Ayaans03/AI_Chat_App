@@ -1,24 +1,34 @@
 from google.genai import errors
-from fastapi import HTTPException
+from fastapi import HTTPException , status
 from sqlalchemy.orm import Session
 from app.models.message import Message
+from app.models.conversation import Conversation
 from sqlalchemy import select
 from google.genai import types
 from app.core.google_genai import client
 from app.services.rag_service import embed_uaer_prompt_to_get_content
 
-def get_chat_history_from_message_table(conversation_id, session: Session):
+def verify_current_user(session: Session, conversation_id, user_id):
     try:
+        conv = session.execute(select(Conversation).where(Conversation.id==conversation_id, Conversation.user_id==user_id)).scalar_one_or_none()
+        if conv == None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation Not found", headers={"WWW-Authenticate":"Bearer"})
+    except HTTPException as e:
+        raise e
+
+def get_chat_history_from_message_table(conversation_id, session: Session, user_id):
+    try:
+        verify_current_user(session,conversation_id,user_id)
         return session.execute(select(Message).where(Message.conversation_id==conversation_id).order_by(Message.created_at.asc()).offset(0).limit(10)).scalars().all()
 
     except HTTPException as e:
         raise e
 
 # LLM function so that it can be used by all
-def initialize_llm(data, conversation_id: int, session: Session):
+def initialize_llm(data, conversation_id: int, session: Session, user_id: int):
     try:
         history_list = []
-        conv_history=get_chat_history_from_message_table(conversation_id, session)
+        conv_history=get_chat_history_from_message_table(conversation_id, session, user_id)
 
         for msg_history in conv_history:
             history_list.append(types.Content(
@@ -63,15 +73,16 @@ def initialize_llm(data, conversation_id: int, session: Session):
         raise e
 
 # Logic to chat and insert the conversation history in the message table
-def chat_and_update_in_db(prompt: str, converstaion_id: int, session: Session):
+def chat_and_update_in_db(prompt: str, converstaion_id: int, session: Session, user_id: int):
     try:
+        verify_current_user(session,converstaion_id,user_id)
         user = Message(
             role = "user",
             content = prompt,
             conversation_id = converstaion_id
         )
 
-        response = initialize_llm(prompt, converstaion_id, session)
+        response = initialize_llm(prompt, converstaion_id, session, user_id)
         assistent = Message(
             role = "model",
             content = response,
