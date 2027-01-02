@@ -6,7 +6,9 @@ from fastapi.security import OAuth2PasswordBearer
 from typing import Annotated
 from fastapi import Depends, HTTPException, status
 from jwt.exceptions import InvalidTokenError
-from app.schemas.auth import User
+from app.models.user import User
+from sqlalchemy.orm import Session
+from sqlalchemy import select
 
 JWT_SECRET_KEY = settings.jwt_secret_key
 ALGORITHM = settings.algorithm
@@ -64,3 +66,8 @@ def get_current_user(token: Annotated[str, Depends(oauth2_scheme)]):
         return email, user_id
     except InvalidTokenError:
         raise credentials_exception
+
+def verify_admin(session: Session, user_id: int):
+    is_admin = session.execute(select(User).where(User.id == user_id, User.role == "admin")).scalar_one_or_none()
+    if is_admin is None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin Privileges required")

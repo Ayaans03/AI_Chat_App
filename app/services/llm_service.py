@@ -10,8 +10,8 @@ from app.services.rag_service import embed_uaer_prompt_to_get_content
 
 def verify_current_user(session: Session, conversation_id, user_id):
     conv = session.execute(select(Conversation).where(Conversation.id==conversation_id, Conversation.user_id==user_id)).scalar_one_or_none()
-    if conv == None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation Not found", headers={"WWW-Authenticate":"Bearer"})
+    if conv is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation Not found")
 
 def get_chat_history_from_message_table(conversation_id, session: Session, user_id, limit: int = 10):
     verify_current_user(session,conversation_id,user_id)

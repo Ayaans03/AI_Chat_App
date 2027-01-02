@@ -13,7 +13,8 @@ router = APIRouter(
 @router.post("/document")
 def chunk_embbed_store(data: Document, session: db_session, user: tuple = Depends(get_current_user)):
     try:
-        chunk_embedding_insert(data.text, session)
+        _, user_id = user
+        chunk_embedding_insert(data.text, session, user_id)
         return {"Message": "Chunking, embedding, and insertion to DB completed."}
     except HTTPException as e:
         raise e

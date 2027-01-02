@@ -3,6 +3,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 from app.models.document import Document_Chunks
 from app.core.google_genai import client
+from app.core.security import verify_admin
 
 def _chunk_and_overlap_text(text: str):
     chunk_size = 500
@@ -16,7 +17,8 @@ def _chunk_and_overlap_text(text: str):
 
     return chunks
 
-def chunk_embedding_insert(text: str, session: Session):
+def chunk_embedding_insert(text: str, session: Session, user_id: int):
+    verify_admin(session, user_id)
     chunks = _chunk_and_overlap_text(text)
     if not chunks:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail= "Text document cannot be empty")
